@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - HRIS{% endblock %}
+
+{% block content %}
+<h2 class="mb-4">Welcome, {{ user.get_full_name|default:user.username }}</h2>
+
+{% if not employee %}
+    <div class="alert alert-warning">
+        Your employee profile hasn't been set up yet. Please contact HR to complete your profile
+        (department, position, hire date, etc.).
+    </div>
+{% else %}
+    <div class="row mb-4">
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">Profile</div>
+                <div class="card-body">
+                    <p class="mb-1"><strong>Employee ID:</strong> {{ employee.employee_id }}</p>
+                    <p class="mb-1"><strong>Department:</strong> {{ employee.department|default:"—" }}</p>
+                    <p class="mb-1"><strong>Position:</strong> {{ employee.position|default:"—" }}</p>
+                    <p class="mb-0"><strong>Status:</strong> {{ employee.get_employment_status_display }}</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-6">
+            <div class="card">
+                <div class="card-header">Today's Attendance</div>
+                <div class="card-body">
+                    {% if today_status %}
+                        <p class="mb-1">
+                            <strong>Status:</strong>
+                            <span class="badge bg-{% if today_status.status == 'PRESENT' %}success{% elif today_status.status == 'LATE' %}warning{% elif today_status.status == 'ABSENT' %}danger{% else %}secondary{% endif %}">
+                                {{ today_status.get_status_display }}
+                            </span>
+                        </p>
+                        <p class="mb-1"><strong>Time In:</strong> {{ today_status.time_in|default:"—" }}</p>
+                        <p class="mb-0"><strong>Time Out:</strong> {{ today_status.time_out|default:"—" }}</p>
+                    {% else %}
+                        <p class="mb-0 text-muted">No attendance record for today yet.</p>
+                    {% endif %}
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <h4>Recent Attendance</h4>
+    {% if attendance_records %}
+        <table class="table table-striped">
+            <thead>
+                <tr>
+                    <th>Date</th>
+                    <th>Time In</th>
+                    <th>Time Out</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for record in attendance_records %}
+                    <tr>
+                        <td>{{ record.date }}</td>
+                        <td>{{ record.time_in|default:"—" }}</td>
+                        <td>{{ record.time_out|default:"—" }}</td>
+                        <td>{{ record.get_status_display }}</td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    {% else %}
+        <p class="text-muted">No attendance records yet.</p>
+    {% endif %}
+{% endif %}
+{% endblock %}
