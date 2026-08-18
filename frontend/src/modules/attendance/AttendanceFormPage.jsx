@@ -1,21 +1,33 @@
 import { useEffect, useState } from 'react'
 import { Navigate, useNavigate, useParams } from 'react-router-dom'
+import DatePicker from 'react-datepicker'
+import 'react-datepicker/dist/react-datepicker.css'
 import { useAuth } from '../../auth/AuthContext'
 import { listEmployees } from '../hr-management/api'
 import { createAttendance, getAttendance, updateAttendance } from './api'
 
 const EMPTY_FORM = {
   employee: '',
-  date: '',
-  time_in: '',
-  time_out: '',
+  date: null,
+  time_in: null,
+  time_out: null,
 }
 
-// datetime-local inputs need "YYYY-MM-DDTHH:mm"; the API returns full ISO
-// timestamps with timezone offset, so trim to what the input understands.
-function toInputValue(isoString) {
-  if (!isoString) return ''
-  return isoString.slice(0, 16)
+// "date" is a date-only string ("YYYY-MM-DD") from the API. Parsing it with
+// `new Date(str)` treats it as UTC midnight, which can shift a day off in
+// local time — so build the local Date from the parts instead.
+function parseDateOnly(dateStr) {
+  if (!dateStr) return null
+  const [year, month, day] = dateStr.split('-').map(Number)
+  return new Date(year, month - 1, day)
+}
+
+function formatDateOnly(date) {
+  if (!date) return null
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
 }
 
 export default function AttendanceFormPage() {
@@ -38,9 +50,9 @@ export default function AttendanceFormPage() {
       getAttendance(id).then((rec) =>
         setForm({
           employee: rec.employee,
-          date: rec.date,
-          time_in: toInputValue(rec.time_in),
-          time_out: toInputValue(rec.time_out),
+          date: parseDateOnly(rec.date),
+          time_in: rec.time_in ? new Date(rec.time_in) : null,
+          time_out: rec.time_out ? new Date(rec.time_out) : null,
         })
       )
     }
@@ -55,15 +67,25 @@ export default function AttendanceFormPage() {
     setForm((prev) => ({ ...prev, [name]: value }))
   }
 
+  function handleDateChange(field, value) {
+    setForm((prev) => ({ ...prev, [field]: value }))
+  }
+
   async function handleSubmit(e) {
     e.preventDefault()
     setError('')
+
+    if (!form.employee || !form.date) {
+      setError('Employee and Date are required.')
+      return
+    }
+
     setSubmitting(true)
     const payload = {
       employee: form.employee,
-      date: form.date,
-      time_in: form.time_in || null,
-      time_out: form.time_out || null,
+      date: formatDateOnly(form.date),
+      time_in: form.time_in ? form.time_in.toISOString() : null,
+      time_out: form.time_out ? form.time_out.toISOString() : null,
     }
     try {
       if (isEdit) {
@@ -112,13 +134,14 @@ export default function AttendanceFormPage() {
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Date</label>
-          <input
-            type="date"
-            name="date"
-            value={form.date}
-            onChange={handleChange}
-            required
+          <DatePicker
+            selected={form.date}
+            onChange={(date) => handleDateChange('date', date)}
+            dateFormat="yyyy-MM-dd"
+            placeholderText="YYYY-MM-DD"
             className="w-full border border-gray-300 rounded px-3 py-2"
+            wrapperClassName="w-full"
+         
           />
         </div>
 
@@ -126,23 +149,31 @@ export default function AttendanceFormPage() {
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Time In</label>
-          <input
-            type="datetime-local"
-            name="time_in"
-            value={form.time_in}
-            onChange={handleChange}
+          <DatePicker
+            selected={form.time_in}
+            onChange={(date) => handleDateChange('time_in', date)}
+            showTimeSelect
+            timeIntervals={5}
+            dateFormat="yyyy-MM-dd h:mm aa"
+            placeholderText="YYYY-MM-DD h:mm AM/PM"
             className="w-full border border-gray-300 rounded px-3 py-2"
+            wrapperClassName="w-full"
+            isClearable
           />
         </div>
 
         <div>
           <label className="block text-sm font-medium text-gray-700 mb-1">Time Out</label>
-          <input
-            type="datetime-local"
-            name="time_out"
-            value={form.time_out}
-            onChange={handleChange}
+          <DatePicker
+            selected={form.time_out}
+            onChange={(date) => handleDateChange('time_out', date)}
+            showTimeSelect
+            timeIntervals={5}
+            dateFormat="yyyy-MM-dd h:mm aa"
+            placeholderText="YYYY-MM-DD h:mm AM/PM"
             className="w-full border border-gray-300 rounded px-3 py-2"
+            wrapperClassName="w-full"
+            isClearable
           />
         </div>
 
